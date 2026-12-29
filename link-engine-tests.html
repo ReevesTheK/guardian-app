@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>آزمون موتور نگهبان کانال</title>
+<style>
+body{font-family:Tahoma,sans-serif;background:#0b1220;color:#edf3fb;margin:0;padding:24px;line-height:1.9}
+main{max-width:900px;margin:auto}h1{font-size:20px}.note{color:#aab8ca;font-size:13px}
+button{background:#65d6b2;border:0;border-radius:8px;padding:10px 16px;font:inherit;cursor:pointer}
+table{width:100%;border-collapse:collapse;margin-top:18px;font-size:13px}
+td,th{border-bottom:1px solid #34445a;padding:9px;text-align:right;overflow-wrap:anywhere}
+.pass{color:#7de0b5}.fail{color:#ff9999}
+</style>
+</head>
+<body>
+<main>
+<h1>آزمون موتور تشخیص لینک — نگهبان کانال</h1>
+<p class="note">این صفحه فقط عملکرد محلی موتور را می‌سنجد و به ایتا متصل نیست.</p>
+<button id="run">اجرای آزمون‌ها</button>
+<p id="summary" class="note">برای شروع دکمه را بزنید.</p>
+<table>
+<thead><tr><th>مورد آزمون</th><th>نتیجه مورد انتظار</th><th>نتیجه موتور</th><th>وضعیت</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+<script src="link-engine.js"></script>
+<script>
+const cases = [
+  ["لینک کامل اینستاگرام", "لینک https://instagram.com/test", "social"],
+  ["زیر دامنه اینستاگرام", "لینک m.instagram.com/test", "social"],
+  ["تلگرام بدون پروتکل", "کانال t.me/test", "messaging"],
+  ["دامنه وب معمولی", "سایت example.org", "website"],
+  ["پسوند چندبخشی", "سایت example.co.uk/path", "website"],
+  ["لینک کوتاه‌شده", "نشانی bit.ly/test", "shortener"],
+  ["لینک داخل پرانتز", "(https://instagram.com/test)", "social"],
+  ["دامنه جعلی شبیه اینستاگرام", "evilinstagram.com", "website"],
+  ["دامنه فریبنده با پسوند دیگر", "instagram.com.evil.org", "website"],
+  ["ایمیل نباید لینک حساب شود", "ایمیل name@example.com", "none"]
+];
+document.getElementById("run").addEventListener("click", () => {
+  const rows = cases.map(([name, text, expected]) => {
+    const result = GuardianLinkEngine.analyze(text);
+    const actual = result.length ? result[0].category : "none";
+    const pass = actual === expected;
+    return `<tr><td>${name}</td><td>${expected}</td><td>${actual}</td><td class="${pass ? "pass" : "fail"}">${pass ? "موفق" : "ناموفق"}</td></tr>`;
+  });
+  const passed = rows.filter(row => row.includes('class="pass"')).length;
+  document.getElementById("rows").innerHTML = rows.join("");
+  document.getElementById("summary").textContent =
+    `${passed} آزمون از ${cases.length} آزمون موفق بود.`;
+});
+</script>
+</main>
+</body>
+</html>
