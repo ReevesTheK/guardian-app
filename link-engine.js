@@ -1,173 +1,39 @@
 (() => {
-  "use strict";
-
-  const DEFAULT_RULES = {
-    blocked: [],
-    review: [],
-    allowed: []
-  };
-  const STORAGE_KEY = "guardian-domain-rules-v1";
-  const GROUPS = {
-    messaging: ["t.me", "telegram.me", "telegram.dog", "wa.me", "whatsapp.com", "chat.whatsapp.com", "signal.me", "discord.gg", "discord.com", "eitaa.com", "rubika.ir", "ble.ir", "splus.ir", "bale.ai"],
-    social: ["instagram.com", "instagr.am", "facebook.com", "fb.com", "x.com", "twitter.com", "tiktok.com", "youtube.com", "youtu.be", "linkedin.com", "pinterest.com", "threads.net", "snapchat.com"],
-    shorteners: ["bit.ly", "tinyurl.com", "t.co", "goo.gl", "is.gd", "cutt.ly", "shorturl.at", "rb.gy", "rebrand.ly"]
-  };
-  const LABELS = { messaging: "پیام‌رسان", social: "شبکه اجتماعی", website: "وب‌سایت", shortener: "لینک کوتاه‌شده" };
-  const URL_PATTERN = /(?:https?:\/\/|www\.)[^\s<>"'«»]+|(?:[A-Za-z0-9\u00C0-\u024F\u0400-\u04FF\u0600-\u06FF](?:[A-Za-z0-9\u00C0-\u024F\u0400-\u04FF\u0600-\u06FF-]{0,61}[A-Za-z0-9\u00C0-\u024F\u0400-\u04FF\u0600-\u06FF])?\.)+(?:[A-Za-z\u00C0-\u024F\u0400-\u04FF\u0600-\u06FF]{2,63}|xn--[a-z0-9-]{2,59})(?::\d{1,5})?(?:\/[^\s<>"'«»]*)?/gi;
-
-  function cleanCandidate(value) {
-    let result = value.replace(/[.,،؛!?؟:]+$/g, "");
-    [[")", "("], ["]", "["], ["}", "{"]].forEach(([close, open]) => {
-      while (result.endsWith(close)) {
-        const closes = result.split(close).length - 1;
-        const opens = result.split(open).length - 1;
-        if (closes <= opens) break;
-        result = result.slice(0, -1);
-      }
-    });
-    return result;
-  }
-  const normalizeHost = host => host.toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
-  const matchesDomain = (host, domain) => host === domain || host.endsWith("." + domain);
-
-  function classify(host) {
-    const h = normalizeHost(host);
-    for (const d of GROUPS.messaging) if (matchesDomain(h, d)) return "messaging";
-    for (const d of GROUPS.social) if (matchesDomain(h, d)) return "social";
-    for (const d of GROUPS.shorteners) if (matchesDomain(h, d)) return "shortener";
-    return "website";
-  }
-
-  function extractCandidates(text) {
-    URL_PATTERN.lastIndex = 0;
-    const source = String(text || "");
-    const matches = source.match(URL_PATTERN) || [];
-    const unique = new Map();
-    matches.forEach(raw => {
-      const candidate = cleanCandidate(raw);
-      const index = source.indexOf(raw);
-      if (!candidate || (index > 0 && source.charAt(index - 1) === "@")) return;
-      if (!unique.has(candidate.toLowerCase())) unique.set(candidate.toLowerCase(), candidate);
-    });
-    return Array.from(unique.values());
-  }
-
-  function parseCandidate(candidate) {
-    try {
-      const parsed = new URL(/^https?:\/\//i.test(candidate) ? candidate : "https://" + candidate);
-      if ((parsed.protocol !== "http:" && parsed.protocol !== "https:") || !parsed.hostname.includes(".")) return null;
-      const labels = parsed.hostname.split(".");
-      if (labels.some(x => !x || x.length > 63 || x.startsWith("-") || x.endsWith("-"))) return null;
-      return { url: candidate, host: normalizeHost(parsed.hostname) };
-    } catch (_) { return null; }
-  }
-
-  function cleanDomain(value) {
-    let raw = String(value || "").trim().toLowerCase();
-    if (!raw) return "";
-    try {
-      if (raw.indexOf("://") >= 0) raw = new URL(raw).hostname;
-      else raw = raw.split(/[/?#]/)[0].split(":")[0];
-    } catch (_) { return ""; }
-    raw = raw.replace(/^www\./, "").replace(/\.$/, "");
-    if (!/^[a-z0-9\u00c0-\u024f\u0400-\u04ff\u0600-\u06ff-]+(?:\.[a-z0-9\u00c0-\u024f\u0400-\u04ff\u0600-\u06ff-]+)+$/i.test(raw)) return "";
-    if (raw.split(".").some(x => !x || x.startsWith("-") || x.endsWith("-"))) return "";
-    return raw;
-  }
-
-  function getRules() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-      if (!saved || typeof saved !== "object") return { blocked: [], review: [], allowed: [] };
-      return {
-        blocked: Array.isArray(saved.blocked) ? saved.blocked.map(cleanDomain).filter(Boolean) : [],
-        review: Array.isArray(saved.review) ? saved.review.map(cleanDomain).filter(Boolean) : [],
-        allowed: Array.isArray(saved.allowed) ? saved.allowed.map(cleanDomain).filter(Boolean) : []
-      };
-    } catch (_) { return { blocked: [], review: [], allowed: [] }; }
-  }
-  function saveRules(rules) { localStorage.setItem(STORAGE_KEY, JSON.stringify(rules)); }
-  function hasDomain(host, list) { return list.some(d => matchesDomain(host, d)); }
-
-  function decide(host, rules) {
-    const h = normalizeHost(host);
-    if (hasDomain(h, rules.allowed)) return { policy: "allowed", action: "مجاز", css: "allowed" };
-    if (hasDomain(h, rules.blocked)) return { policy: "blocked", action: "ممنوع قطعی", css: "blocked" };
-    if (hasDomain(h, rules.review)) return { policy: "review", action: "بررسی مدیر", css: "review" };
-    const category = classify(h);
-    if (category === "messaging" || category === "social") return { policy: "blocked", action: "ممنوع قطعی", css: "blocked" };
-    return { policy: "review", action: "بررسی مدیر", css: "review" };
-  }
-
-  function analyze(text) {
-    const rules = getRules();
-    return extractCandidates(text).reduce((out, candidate) => {
-      const parsed = parseCandidate(candidate);
-      if (!parsed) return out;
-      const category = classify(parsed.host);
-      const decision = decide(parsed.host, rules);
-      out.push({ url: parsed.url, host: parsed.host, category, label: LABELS[category], policy: decision.policy, action: decision.action, css: decision.css });
-      return out;
-    }, []);
-  }
-
-  const api = Object.freeze({ analyze, extractCandidates, classify, getRules, saveRules, cleanDomain });
-  window.GuardianLinkEngine = api;
-
-  const input = document.getElementById("messageInput");
-  const resultsBox = document.getElementById("results");
-  const countAll = document.getElementById("countAll");
-  const countBlocked = document.getElementById("countBlocked");
-  const countReview = document.getElementById("countReview");
-  if (!input || !resultsBox || !countAll || !countBlocked || !countReview) return;
-
-  const escapeHtml = value => String(value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
-  function render(items) {
-    countAll.textContent = String(items.length);
-    countBlocked.textContent = String(items.filter(x => x.policy === "blocked").length);
-    countReview.textContent = String(items.filter(x => x.policy === "review").length);
-    if (!items.length) { resultsBox.innerHTML = '<div class="empty-state">پیوند قابل‌شناسایی در متن پیدا نشد.</div>'; return; }
-    resultsBox.innerHTML = items.map(x => `<article class="result"><div class="result-top"><span class="result-url">${escapeHtml(x.url)}</span><span class="status ${x.css}">${escapeHtml(x.action)}</span></div><div class="result-meta">دامنه: <bdi>${escapeHtml(x.host)}</bdi> · دسته‌بندی: ${escapeHtml(x.label)}</div></article>`).join("");
-  }
-  document.getElementById("analyzeBtn")?.addEventListener("click", () => render(analyze(input.value)));
-  document.getElementById("sampleBtn")?.addEventListener("click", () => {
-    input.value = "اینستاگرام: https://instagram.com/example ؛ تلگرام: t.me/example ؛ وب‌سایت: example.org ؛ لینک کوتاه: bit.ly/example ؛ زیر دامنه: m.instagram.com ؛ ایمیل: name@example.com";
-    render(analyze(input.value));
-  });
-  document.getElementById("clearBtn")?.addEventListener("click", () => {
-    input.value = ""; countAll.textContent = "۰"; countBlocked.textContent = "۰"; countReview.textContent = "۰";
-    resultsBox.innerHTML = '<div class="empty-state">هنوز متنی بررسی نشده است.</div>';
-  });
-
-  const domainInput = document.getElementById("domainInput");
-  const policySelect = document.getElementById("policySelect");
-  const addDomainBtn = document.getElementById("addDomainBtn");
-  const policyLists = document.getElementById("policyLists");
-  const policyMessage = document.getElementById("policyMessage");
-  if (!domainInput || !policySelect || !addDomainBtn || !policyLists) return;
-
-  const policyNames = { blocked: "ممنوع قطعی", review: "بررسی مدیر", allowed: "مجاز" };
-  function renderRules() {
-    const rules = getRules();
-    policyLists.innerHTML = ["blocked", "review", "allowed"].map(key => {
-      const entries = rules[key].length ? rules[key].map(domain => `<div class="rule"><span class="domain">${escapeHtml(domain)}</span><button type="button" class="secondary remove-domain" data-policy="${key}" data-domain="${escapeHtml(domain)}">حذف</button></div>`).join("") : '<p class="empty">موردی ثبت نشده است.</p>';
-      return `<section class="policy-group"><h3>${policyNames[key]}</h3>${entries}</section>`;
-    }).join("");
-    policyLists.querySelectorAll(".remove-domain").forEach(button => button.addEventListener("click", () => {
-      const current = getRules();
-      current[button.dataset.policy] = current[button.dataset.policy].filter(x => x !== button.dataset.domain);
-      saveRules(current); renderRules();
-      if (policyMessage) policyMessage.textContent = "دامنه از فهرست حذف شد.";
-    }));
-  }
-  addDomainBtn.addEventListener("click", () => {
-    const domain = cleanDomain(domainInput.value);
-    if (!domain) { if (policyMessage) policyMessage.textContent = "دامنه معتبر وارد کنید؛ مانند example.com"; return; }
-    const rules = getRules();
-    ["blocked", "review", "allowed"].forEach(k => { rules[k] = rules[k].filter(x => x !== domain); });
-    rules[policySelect.value].push(domain);
-    saveRules(rules); domainInput.value = ""; renderRules();
-    if (policyMessage) policyMessage.textContent = `${domain} به فهرست «${policyNames[policySelect.value]}» اضافه شد.`;
-  });
-  renderRules();
+"use strict";
+const STORAGE_KEY="guardian-domain-rules-v1", REPORTS_KEY="guardian-review-reports-v1", HISTORY_KEY="guardian-decision-history-v1";
+const GROUPS={
+messaging:["t.me","telegram.me","telegram.dog","wa.me","whatsapp.com","chat.whatsapp.com","signal.me","discord.gg","discord.com","eitaa.com","rubika.ir","ble.ir","splus.ir","bale.ai"],
+social:["instagram.com","instagr.am","facebook.com","fb.com","x.com","twitter.com","tiktok.com","youtube.com","youtu.be","linkedin.com","pinterest.com","threads.net","snapchat.com"],
+shorteners:["bit.ly","tinyurl.com","t.co","goo.gl","is.gd","cutt.ly","shorturl.at","rb.gy","rebrand.ly"]};
+const LABELS={messaging:"پیام‌رسان",social:"شبکه اجتماعی",website:"وب‌سایت",shortener:"لینک کوتاه‌شده"};
+const NAMES={blocked:"ممنوع قطعی",review:"بررسی مدیر",allowed:"مجاز"};
+const URL_PATTERN=/(?:https?:\/\/|www\.)[^\s<>"'«»]+|(?:[A-Za-z0-9\u00C0-\u024F\u0400-\u04FF\u0600-\u06FF](?:[A-Za-z0-9\u00C0-\u024F\u0400-\u04FF\u0600-\u06FF-]{0,61}[A-Za-z0-9\u00C0-\u024F\u0400-\u04FF\u0600-\u06FF])?\.)+(?:[A-Za-z\u00C0-\u024F\u0400-\u04FF\u0600-\u06FF]{2,63}|xn--[a-z0-9-]{2,59})(?::\d{1,5})?(?:\/[^\s<>"'«»]*)?/gi;
+const readArray=k=>{try{const v=JSON.parse(localStorage.getItem(k)||"[]");return Array.isArray(v)?v:[]}catch(_){return[]}};
+const writeArray=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const normalizeHost=h=>h.toLowerCase().replace(/^www\./,"").replace(/\.$/,"");
+const matchesDomain=(h,d)=>h===d||h.endsWith("."+d);
+function cleanCandidate(v){let r=v.replace(/[.,،؛!?؟:]+$/g,"");[[")","("],["]","["],["}","{"]].forEach(([c,o])=>{while(r.endsWith(c)){if(r.split(c).length-1<=r.split(o).length-1)break;r=r.slice(0,-1)}});return r}
+function classify(host){const h=normalizeHost(host);for(const d of GROUPS.messaging)if(matchesDomain(h,d))return"messaging";for(const d of GROUPS.social)if(matchesDomain(h,d))return"social";for(const d of GROUPS.shorteners)if(matchesDomain(h,d))return"shortener";return"website"}
+function extractCandidates(text){URL_PATTERN.lastIndex=0;const source=String(text||""),matches=source.match(URL_PATTERN)||[],unique=new Map();matches.forEach(raw=>{const c=cleanCandidate(raw),i=source.indexOf(raw);if(!c||(i>0&&source.charAt(i-1)==="@"))return;if(!unique.has(c.toLowerCase()))unique.set(c.toLowerCase(),c)});return Array.from(unique.values())}
+function parseCandidate(c){try{const p=new URL(/^https?:\/\//i.test(c)?c:"https://"+c);if(!["http:","https:"].includes(p.protocol)||!p.hostname.includes("."))return null;const a=p.hostname.split(".");if(a.some(x=>!x||x.length>63||x.startsWith("-")||x.endsWith("-")))return null;return{url:c,host:normalizeHost(p.hostname)}}catch(_){return null}}
+function cleanDomain(v){let r=String(v||"").trim().toLowerCase();if(!r)return"";try{if(r.includes("://"))r=new URL(r).hostname;else r=r.split(/[/?#]/)[0].split(":")[0]}catch(_){return""}r=r.replace(/^www\./,"").replace(/\.$/,"");if(!/^[a-z0-9\u00c0-\u024f\u0400-\u04ff\u0600-\u06ff-]+(?:\.[a-z0-9\u00c0-\u024f\u0400-\u04ff\u0600-\u06ff-]+)+$/i.test(r))return"";if(r.split(".").some(x=>!x||x.startsWith("-")||x.endsWith("-")))return"";return r}
+function getRules(){try{const s=JSON.parse(localStorage.getItem(STORAGE_KEY)||"null");if(!s||typeof s!=="object")return{blocked:[],review:[],allowed:[]};return{blocked:Array.isArray(s.blocked)?s.blocked.map(cleanDomain).filter(Boolean):[],review:Array.isArray(s.review)?s.review.map(cleanDomain).filter(Boolean):[],allowed:Array.isArray(s.allowed)?s.allowed.map(cleanDomain).filter(Boolean):[]}}catch(_){return{blocked:[],review:[],allowed:[]}}}
+function saveRules(r){localStorage.setItem(STORAGE_KEY,JSON.stringify(r))}
+function decide(host,rules){const h=normalizeHost(host);if(rules.allowed.some(d=>matchesDomain(h,d)))return{policy:"allowed",action:NAMES.allowed,css:"allowed"};if(rules.blocked.some(d=>matchesDomain(h,d)))return{policy:"blocked",action:NAMES.blocked,css:"blocked"};if(rules.review.some(d=>matchesDomain(h,d)))return{policy:"review",action:NAMES.review,css:"review"};const c=classify(h);return c==="messaging"||c==="social"?{policy:"blocked",action:NAMES.blocked,css:"blocked"}:{policy:"review",action:NAMES.review,css:"review"}}
+function analyze(text){const rules=getRules();return extractCandidates(text).reduce((out,c)=>{const p=parseCandidate(c);if(!p)return out;const cat=classify(p.host),d=decide(p.host,rules);out.push({url:p.url,host:p.host,category:cat,label:LABELS[cat],policy:d.policy,action:d.action,css:d.css});return out},[])}
+window.GuardianLinkEngine=Object.freeze({analyze,extractCandidates,classify,getRules,saveRules,cleanDomain});
+const input=document.getElementById("messageInput"),resultsBox=document.getElementById("results"),countAll=document.getElementById("countAll"),countBlocked=document.getElementById("countBlocked"),countReview=document.getElementById("countReview");
+if(!input||!resultsBox||!countAll||!countBlocked||!countReview)return;
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const date=v=>{try{return new Date(v).toLocaleString("fa-IR")}catch(_){return""}};
+function render(items){countAll.textContent=String(items.length);countBlocked.textContent=String(items.filter(x=>x.policy==="blocked").length);countReview.textContent=String(items.filter(x=>x.policy==="review").length);resultsBox.innerHTML=items.length?items.map(x=>`<article class="result"><div class="result-top"><span class="result-url">${esc(x.url)}</span><span class="status ${x.css}">${esc(x.action)}</span></div><div class="result-meta">دامنه: <bdi>${esc(x.host)}</bdi> · دسته‌بندی: ${esc(x.label)}</div></article>`).join(""):'<div class="empty-state">پیوند قابل‌شناسایی در متن پیدا نشد.</div>'}
+function renderRules(){const box=document.getElementById("policyLists");if(!box)return;const rules=getRules();box.innerHTML=["blocked","review","allowed"].map(k=>{const rows=rules[k].length?rules[k].map(d=>`<div class="rule"><span class="domain">${esc(d)}</span><button type="button" class="secondary remove-domain" data-policy="${k}" data-domain="${esc(d)}">حذف</button></div>`).join(""):'<p class="empty">موردی ثبت نشده است.</p>';return`<section class="policy-group"><h3>${NAMES[k]}</h3>${rows}</section>`}).join("");box.querySelectorAll(".remove-domain").forEach(b=>b.addEventListener("click",()=>{const r=getRules();r[b.dataset.policy]=r[b.dataset.policy].filter(x=>x!==b.dataset.domain);saveRules(r);renderRules();const m=document.getElementById("policyMessage");if(m)m.textContent="دامنه از فهرست حذف شد."}))}
+function renderReports(){const box=document.getElementById("reportList"),historyBox=document.getElementById("decisionHistory");if(!box||!historyBox)return;const reports=readArray(REPORTS_KEY),pending=reports.filter(r=>r.status==="pending");box.innerHTML=pending.length?pending.map(r=>`<article class="report-item"><div class="result-top"><span class="result-url">${esc(r.url)}</span><span class="status review">در انتظار بررسی</span></div><div class="report-meta">دامنه: <bdi>${esc(r.host)}</bdi> · نوع: ${esc(r.category||"نامشخص")} · ثبت: ${esc(date(r.createdAt))}</div><div class="report-actions"><button class="primary" data-report="${esc(r.id)}" data-decision="allowed">تأیید و مجاز</button><button class="danger" data-report="${esc(r.id)}" data-decision="blocked">رد و ممنوع</button><button class="secondary" data-report="${esc(r.id)}" data-decision="review">فعلاً بررسی</button></div></article>`).join(""):'<div class="empty-state">گزارشِ در انتظار بررسی وجود ندارد. برای آزمایش، یک وب‌سایت معمولی مثل example.org را بررسی کن.</div>';box.querySelectorAll("[data-report]").forEach(b=>b.addEventListener("click",()=>{const r=readArray(REPORTS_KEY).find(x=>x.id===b.dataset.report);if(!r)return;const policy=b.dataset.decision,rules=getRules();["blocked","review","allowed"].forEach(k=>rules[k]=rules[k].filter(d=>d!==r.host));if(policy!=="review")rules[policy].push(r.host);saveRules(rules);const all=readArray(REPORTS_KEY),target=all.find(x=>x.id===r.id);if(target){target.status=policy==="allowed"?"approved":policy==="blocked"?"rejected":"pending";target.updatedAt=new Date().toISOString()}writeArray(REPORTS_KEY,all);if(policy!=="review"){const h=readArray(HISTORY_KEY);h.unshift({host:r.host,url:r.url,decision:policy,at:new Date().toISOString()});writeArray(HISTORY_KEY,h.slice(0,200))}renderRules();renderReports();const m=document.getElementById("policyMessage");if(m)m.textContent=policy==="review"?"گزارش در صف بررسی باقی ماند.":`دامنه ${r.host} به فهرست «${NAMES[policy]}» منتقل شد.`}))});const history=readArray(HISTORY_KEY);historyBox.innerHTML=history.length?history.slice(0,30).map(h=>`<div class="history-item"><bdi>${esc(h.host)}</bdi> — ${NAMES[h.decision]||"نامشخص"} · ${esc(date(h.at))}</div>`).join(""):'<p class="empty">هنوز تصمیمی ثبت نشده است.</p>'}
+function addReports(items){const reports=readArray(REPORTS_KEY);items.filter(x=>x.policy==="review").forEach(x=>{if(!reports.some(r=>r.status==="pending"&&r.url===x.url&&r.host===x.host))reports.unshift({id:"r"+Date.now().toString(36)+Math.random().toString(36).slice(2,7),url:x.url,host:x.host,category:x.label,status:"pending",createdAt:new Date().toISOString()})});writeArray(REPORTS_KEY,reports.slice(0,300));renderReports()}
+document.getElementById("analyzeBtn")?.addEventListener("click",()=>{const items=analyze(input.value);render(items);addReports(items)});
+document.getElementById("sampleBtn")?.addEventListener("click",()=>{input.value="اینستاگرام: https://instagram.com/example ؛ تلگرام: t.me/example ؛ وب‌سایت: example.org ؛ لینک کوتاه: bit.ly/example ؛ زیر دامنه: m.instagram.com ؛ ایمیل: name@example.com";const items=analyze(input.value);render(items);addReports(items)});
+document.getElementById("clearBtn")?.addEventListener("click",()=>{input.value="";countAll.textContent="۰";countBlocked.textContent="۰";countReview.textContent="۰";resultsBox.innerHTML='<div class="empty-state">هنوز متنی بررسی نشده است.</div>'});
+const domainInput=document.getElementById("domainInput"),policySelect=document.getElementById("policySelect"),addBtn=document.getElementById("addDomainBtn"),policyMessage=document.getElementById("policyMessage");
+if(domainInput&&policySelect&&addBtn){addBtn.addEventListener("click",()=>{const d=cleanDomain(domainInput.value);if(!d){if(policyMessage)policyMessage.textContent="دامنه معتبر وارد کنید؛ مانند example.com";return}const r=getRules();["blocked","review","allowed"].forEach(k=>r[k]=r[k].filter(x=>x!==d));r[policySelect.value].push(d);saveRules(r);domainInput.value="";renderRules();if(policyMessage)policyMessage.textContent=`${d} به فهرست «${NAMES[policySelect.value]}» اضافه شد.`})}
+renderRules();renderReports();
 })();
