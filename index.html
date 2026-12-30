@@ -1,95 +1,16 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101827">
-  <meta name="description" content="نگهبان کانال؛ نمونه آزمایشی تشخیص و طبقه‌بندی پیوندها">
-  <title>نگهبان کانال</title>
-  <style>
-    :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#172438;--line:#26364d;--text:#edf3fb;--muted:#9aabc1;--accent:#65d6b2;--warn:#f3c66b;--red:#ff8c8c}
-    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% -15%,#203d52 0,transparent 42%),var(--bg);color:var(--text);font-family:Tahoma,"Segoe UI",sans-serif;line-height:1.8}
-    .wrap{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:30px 0 56px}
-    header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:26px}
-    .brand{display:flex;align-items:center;gap:13px}.logo{width:46px;height:46px;border-radius:15px;background:linear-gradient(145deg,#65d6b2,#278b86);display:grid;place-items:center;color:#08221e;font-size:23px;font-weight:bold}
-    h1{font-size:21px;margin:0}.sub{color:var(--muted);font-size:13px;margin:2px 0 0}
-    .pill{border:1px solid #6c5729;color:var(--warn);background:#352b17;padding:5px 12px;border-radius:30px;font-size:12px;white-space:nowrap}
-    .notice{border:1px solid #725b2d;background:#2c2518;color:#f5dfad;padding:15px 17px;border-radius:15px;margin-bottom:20px;font-size:13px}
-    .notice strong{display:block;color:#ffe7ad;margin-bottom:3px}
-    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0}
-    .card{background:linear-gradient(150deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:17px;padding:18px}
-    .metric-label{color:var(--muted);font-size:13px}.metric{font-size:30px;font-weight:700;margin-top:5px;direction:ltr;text-align:right}
-    .section-title{font-size:16px;margin:0 0 13px}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-    .rule{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.rule:last-child{border:0}
-    .domain{direction:ltr;text-align:left;font-family:monospace;color:#dce8f7;font-size:13px}
-    .tag{font-size:11px;color:#a8e8d5;background:#183c37;padding:3px 8px;border-radius:20px}
-    .empty{color:var(--muted);font-size:13px;margin:0}
-    .analyzer{margin:18px 0}.analyzer p{color:var(--muted);font-size:13px;margin:0 0 12px}
-    textarea{width:100%;min-height:130px;resize:vertical;background:#0d1726;border:1px solid #354760;border-radius:12px;color:var(--text);padding:13px;font:14px/1.9 Tahoma,"Segoe UI",sans-serif;outline:none}
-    textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px #65d6b21c}
-    .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:11px}
-    button{border:0;border-radius:10px;padding:10px 16px;font:inherit;font-size:13px;cursor:pointer}
-    .primary{background:var(--accent);color:#08221e;font-weight:bold}.secondary{background:#26364d;color:var(--text)}
-    .results{margin-top:15px;display:grid;gap:9px}
-    .result{border:1px solid var(--line);border-radius:12px;padding:12px;background:#0e1929}
-    .result-top{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
-    .result-url{direction:ltr;text-align:left;overflow-wrap:anywhere;font:13px monospace;color:#dce8f7}
-    .status{font-size:11px;padding:3px 9px;border-radius:20px;white-space:nowrap}
-    .blocked{background:#49272b;color:#ffb5b5}.review{background:#493b20;color:#ffe0a0}.unknown{background:#26364d;color:#c5d4e7}
-    .result-meta{font-size:12px;color:var(--muted);margin-top:5px}
-    .empty-state{border:1px dashed #354760;border-radius:12px;padding:18px;text-align:center;color:var(--muted);font-size:13px}
-    footer{margin-top:22px;text-align:center;color:#71839b;font-size:11px}
-    @media(max-width:700px){.grid{grid-template-columns:1fr}.two{grid-template-columns:1fr}header{align-items:flex-start}.wrap{padding-top:22px}.pill{font-size:10px}}
-  </style>
-</head>
-<body>
-  <main class="wrap">
-    <header>
-      <div class="brand"><div class="logo" aria-hidden="true">ن</div><div><h1>نگهبان کانال</h1><p class="sub">داشبورد پایش پیوندها و محتوای کانال</p></div></div>
-      <span class="pill">نسخه آزمایشی ۰٫۲ · بدون اتصال</span>
-    </header>
-
-    <section class="notice" role="status">
-      <strong>موتور تشخیص در حالت آزمایشی فعال است؛ اتصال به ایتا برقرار نیست.</strong>
-      می‌توانید متن پیام را در کادر زیر وارد کنید تا پیوندها شناسایی و دسته‌بندی شوند. این نسخه هیچ پیامی را دریافت یا حذف نمی‌کند و هیچ داده‌ای را به سرور ارسال نمی‌کند.
-    </section>
-
-    <section class="grid" aria-label="آمار">
-      <article class="card"><div class="metric-label">پیوندهای شناسایی‌شده در این آزمایش</div><div class="metric" id="countAll">۰</div></article>
-      <article class="card"><div class="metric-label">پیوندهای مشمول مسدودسازی</div><div class="metric" id="countBlocked">۰</div></article>
-      <article class="card"><div class="metric-label">نیازمند بررسی مدیر</div><div class="metric" id="countReview">۰</div></article>
-    </section>
-
-    <section class="card analyzer">
-      <h2 class="section-title">آزمایشگر تشخیص پیوند</h2>
-      <p>متن یک پیام نمونه را وارد کنید. موتور، لینک‌های شناخته‌شده و دامنه‌های وب را استخراج می‌کند.</p>
-      <textarea id="messageInput" placeholder="مثال: برای ارتباط بیشتر به ما در اینستاگرام پیام دهید: https://instagram.com/example"></textarea>
-      <div class="actions">
-        <button class="primary" id="analyzeBtn" type="button">بررسی پیام</button>
-        <button class="secondary" id="sampleBtn" type="button">قرار دادن متن نمونه</button>
-        <button class="secondary" id="clearBtn" type="button">پاک‌کردن</button>
-      </div>
-      <div class="results" id="results" aria-live="polite">
-        <div class="empty-state">هنوز متنی بررسی نشده است.</div>
-      </div>
-    </section>
-
-    <section class="two">
-      <article class="card">
-        <h2 class="section-title">گروه‌های شناسایی</h2>
-        <div class="rule"><span>پیام‌رسان‌ها</span><span class="tag">مسدودسازی آزمایشی</span></div>
-        <div class="rule"><span>شبکه‌های اجتماعی</span><span class="tag">مسدودسازی آزمایشی</span></div>
-        <div class="rule"><span>وب‌سایت‌ها</span><span class="tag">مسدودسازی آزمایشی</span></div>
-        <div class="rule"><span>لینک‌های کوتاه‌شده</span><span class="tag">بررسی مدیر</span></div>
-        <div class="rule"><span>دامنه‌های ناشناخته</span><span class="tag">بررسی مدیر</span></div>
-      </article>
-      <article class="card">
-        <h2 class="section-title">گام بعدی</h2>
-        <p class="empty">پس از آزمودن دقت تشخیص، فهرست دامنه‌های مجاز و غیرمجاز، استثناها و گردش تأیید مدیر را تعریف می‌کنیم. اتصال واقعی و حذف پیام فقط پس از فراهم‌شدن API رسمی و مجاز قابل پیاده‌سازی است.</p>
-      </article>
-    </section>
-    <footer>نگهبان کانال · نسخه آزمایشی موتور تشخیص پیوند · پردازش محلی در مرورگر</footer>
-  </main>
-  <script src="link-engine.js"></script>
-</body>
-</html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101827">
+<title>نگهبان کانال</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#172438;--line:#26364d;--text:#edf3fb;--muted:#9aabc1;--accent:#65d6b2;--warn:#f3c66b;--red:#ff8c8c}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% -15%,#203d52 0,transparent 42%),var(--bg);color:var(--text);font-family:Tahoma,"Segoe UI",sans-serif;line-height:1.8}.wrap{width:min(1080px,calc(100% - 32px));margin:auto;padding:30px 0 56px}header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:26px}.brand{display:flex;align-items:center;gap:13px}.logo{width:46px;height:46px;border-radius:15px;background:linear-gradient(145deg,#65d6b2,#278b86);display:grid;place-items:center;color:#08221e;font-size:23px;font-weight:bold}h1{font-size:21px;margin:0}.sub,.empty{color:var(--muted);font-size:13px}.pill{border:1px solid #6c5729;color:var(--warn);background:#352b17;padding:5px 12px;border-radius:30px;font-size:12px}.notice{border:1px solid #725b2d;background:#2c2518;color:#f5dfad;padding:15px 17px;border-radius:15px;margin-bottom:20px;font-size:13px}.notice strong{display:block;color:#ffe7ad;margin-bottom:3px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0}.card{background:linear-gradient(150deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:17px;padding:18px}.metric-label{color:var(--muted);font-size:13px}.metric{font-size:30px;font-weight:700;margin-top:5px;direction:ltr;text-align:right}.section-title{font-size:16px;margin:0 0 13px}.analyzer{margin:18px 0}.analyzer p{color:var(--muted);font-size:13px;margin:0 0 12px}textarea,input,select{width:100%;background:#0d1726;border:1px solid #354760;border-radius:12px;color:var(--text);padding:12px;font:14px Tahoma,"Segoe UI",sans-serif}textarea{min-height:120px;resize:vertical;line-height:1.9}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:11px}button{border:0;border-radius:10px;padding:9px 14px;font:inherit;font-size:13px;cursor:pointer}.primary{background:var(--accent);color:#08221e;font-weight:bold}.secondary{background:#26364d;color:var(--text)}.results{margin-top:15px;display:grid;gap:9px}.result{border:1px solid var(--line);border-radius:12px;padding:12px;background:#0e1929}.result-top{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}.result-url,.domain{direction:ltr;text-align:left;overflow-wrap:anywhere;font:13px monospace;color:#dce8f7}.status{font-size:11px;padding:3px 9px;border-radius:20px;white-space:nowrap}.blocked{background:#49272b;color:#ffb5b5}.review{background:#493b20;color:#ffe0a0}.allowed{background:#183c37;color:#a8e8d5}.result-meta{font-size:12px;color:var(--muted);margin-top:5px}.empty-state{border:1px dashed #354760;border-radius:12px;padding:18px;text-align:center;color:var(--muted);font-size:13px}.policy-add{display:grid;grid-template-columns:1fr 190px auto;gap:9px;align-items:center}.policy-lists{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}.policy-group{border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}.policy-group h3{font-size:14px;margin:0 0 8px}.policy-group .rule{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.policy-group .rule:last-child{border:0}.message{font-size:12px;color:var(--muted);min-height:24px;margin-top:8px}.footnote{font-size:12px;color:var(--muted);margin-top:12px}footer{margin-top:22px;text-align:center;color:#71839b;font-size:11px}@media(max-width:700px){.grid,.policy-lists{grid-template-columns:1fr}.policy-add{grid-template-columns:1fr}.wrap{padding-top:22px}header{align-items:flex-start;flex-wrap:wrap}}
+</style></head>
+<body><main class="wrap">
+<header><div class="brand"><div class="logo">ن</div><div><h1>نگهبان کانال</h1><p class="sub">داشبورد پایش و مدیریت پیوندها</p></div></div><span class="pill">نسخه آزمایشی ۰٫۴ · بدون اتصال</span></header>
+<section class="notice"><strong>این نسخه فقط در مرورگر شما کار می‌کند.</strong>پیوندها را شناسایی و بر اساس قوانین محلی دسته‌بندی می‌کند. هنوز به ایتا متصل نیست و هیچ پیامی را حذف یا ارسال نمی‌کند.</section>
+<section class="grid" aria-label="آمار"><article class="card"><div class="metric-label">پیوندهای شناسایی‌شده</div><div class="metric" id="countAll">۰</div></article><article class="card"><div class="metric-label">ممنوع قطعی</div><div class="metric" id="countBlocked">۰</div></article><article class="card"><div class="metric-label">نیازمند بررسی مدیر</div><div class="metric" id="countReview">۰</div></article></section>
+<section class="card analyzer"><h2 class="section-title">آزمایشگر تشخیص پیوند</h2><p>متن پیام را وارد کنید تا پیوندها استخراج و مطابق قوانین زیر دسته‌بندی شوند.</p><textarea id="messageInput" placeholder="مثال: https://instagram.com/example و example.org"></textarea><div class="actions"><button class="primary" id="analyzeBtn" type="button">بررسی پیام</button><button class="secondary" id="sampleBtn" type="button">قرار دادن متن نمونه</button><button class="secondary" id="clearBtn" type="button">پاک‌کردن</button></div><div class="results" id="results" aria-live="polite"><div class="empty-state">هنوز متنی بررسی نشده است.</div></div></section>
+<section class="card"><h2 class="section-title">مدیریت قوانین دامنه‌ها</h2><p class="empty">دامنه را وارد کنید و وضعیت آن را انتخاب کنید. فهرست مجاز بر سایر قوانین اولویت دارد.</p><div class="policy-add"><input id="domainInput" type="text" placeholder="مثلاً example.com" autocomplete="off"><select id="policySelect"><option value="blocked">ممنوع قطعی</option><option value="review">بررسی مدیر</option><option value="allowed">مجاز</option></select><button class="primary" id="addDomainBtn" type="button">افزودن دامنه</button></div><div class="message" id="policyMessage" aria-live="polite"></div><div class="policy-lists" id="policyLists"></div><p class="footnote">توجه: این فهرست‌ها در حافظه محلی همین مرورگر ذخیره می‌شوند؛ پاک‌کردن داده‌های مرورگر یا استفاده از دستگاه دیگر آن‌ها را منتقل نمی‌کند.</p></section>
+<footer>نگهبان کانال · نسخه آزمایشی ۰٫۴ · پردازش محلی در مرورگر</footer></main><script src="link-engine.js"></script></body></html>
