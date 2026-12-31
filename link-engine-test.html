@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>آزمون نگهبان کانال</title>
+<style>
+body{font:14px Tahoma;background:#0b1220;color:#edf3fb;padding:22px;line-height:2}
+main{max-width:900px;margin:auto}
+button{padding:9px 15px;background:#65d6b2;border:0;border-radius:8px;cursor:pointer}
+table{width:100%;border-collapse:collapse;margin-top:15px}
+td,th{padding:8px;border-bottom:1px solid #34445a;text-align:right}
+.pass{color:#7de0b5}.fail{color:#ff9999}
+iframe{display:none}
+</style>
+</head>
+<body>
+<main>
+<h2>آزمون موتور تشخیص پیوند</h2>
+<p>این صفحه موتور تشخیص را از فایل اصلی بارگذاری و موارد آزمایشی را بررسی می‌کند.</p>
+<button id="run">اجرای آزمون‌ها</button>
+<p id="summary">آماده اجرا</p>
+<table>
+<thead><tr><th>مورد</th><th>انتظار</th><th>نتیجه</th><th>وضعیت</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+<iframe id="appFrame" src="index.html"></iframe>
+</main>
+<script>
+const cases=[
+ ["اینستاگرام","https://instagram.com/test","social"],
+ ["زیردامنه اینستاگرام","m.instagram.com/test","social"],
+ ["تلگرام","t.me/test","messaging"],
+ ["وب‌سایت","example.org","website"],
+ ["پسوند چندبخشی","example.co.uk/path","website"],
+ ["لینک کوتاه","bit.ly/test","shortener"],
+ ["لینک داخل پرانتز","(https://instagram.com/test)","social"],
+ ["دامنه جعلی","evilinstagram.com","website"],
+ ["دامنه فریبنده","instagram.com.evil.org","website"],
+ ["ایمیل","name@example.com","none"]
+];
+
+const frame=document.getElementById("appFrame");
+
+document.getElementById("run").onclick=()=>{
+ try{
+  const engine=frame.contentWindow.GuardianLinkEngine;
+  if(!engine)throw new Error("موتور تشخیص بارگذاری نشده است");
+
+  let passed=0;
+  const rows=cases.map(([name,input,expected])=>{
+   const result=engine.analyze(input);
+   const actual=result[0]?.category||"none";
+   const ok=actual===expected;
+   if(ok)passed++;
+   return `<tr>
+    <td>${name}</td>
+    <td>${expected}</td>
+    <td>${actual}</td>
+    <td class="${ok?"pass":"fail"}">${ok?"موفق":"ناموفق"}</td>
+   </tr>`;
+  });
+
+  document.getElementById("rows").innerHTML=rows.join("");
+  document.getElementById("summary").textContent=
+   `${passed} از ${cases.length} آزمون موفق بود.`;
+ }catch(error){
+  document.getElementById("summary").textContent=
+   "خطا: "+error.message;
+ }
+};
+
+frame.onload=()=>document.getElementById("summary").textContent="موتور بارگذاری شد؛ آماده اجرای آزمون.";
+</script>
+</body>
+</html>
