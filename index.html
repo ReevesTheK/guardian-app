@@ -691,4 +691,352 @@ $('operatorName').value=p.name||'';
 $('operatorRole').value=p.role||'viewer';
 $('channelName').value=s.channelName||'';
 $('channelId').value=s.channelId||'';
-$('defaultWebsitePolicy').value=s.defaultWebsiteP
+
+olicy||'review';
+$('backendUrl').value=b.url||'';
+$('apiVersion').value=b.version||'';
+$('backendStatus').textContent=b.url?'نشانی ذخیره‌شده: '+b.url:'هنوز مشخصات بک‌اند ثبت نشده است';
+}
+
+function renderAll(){
+renderRules();
+renderReports();
+renderHistory();
+renderProfile();
+updateDashboard();
+}
+
+function showDetails(id){
+const r=list(KEY.reports).find(x=>x.id===id);
+if(!r)return;
+
+$('modalBody').innerHTML=`
+<p><b>شناسه:</b> ${esc(r.id)}</p>
+<p><b>نشانی:</b> <span class="url">${esc(r.url)}</span></p>
+<p><b>دامنه:</b> ${esc(r.host)}</p>
+<p><b>دسته:</b> ${esc(r.category)}</p>
+<p><b>دلیل:</b> ${esc(r.reason||'—')}</p>
+<p><b>وضعیت:</b> ${statuses[r.status]||r.status}</p>
+<p><b>زمان ثبت:</b> ${date(r.createdAt)}</p>
+<p><b>تصمیم‌گیرنده:</b> ${esc(r.decidedBy||'—')}</p>
+`;
+$('detailModal').classList.add('open');
+}
+
+function download(filename,content,type){
+const blob=new Blob([content],{type});
+const url=URL.createObjectURL(blob);
+const a=document.createElement('a');
+a.href=url;
+a.download=filename;
+document.body.appendChild(a);
+a.click();
+a.remove();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+function exportBackup(){
+const data={version:'2.5',createdAt:time(),data:{}};
+Object.values(KEY).forEach(k=>data.data[k]=read(k,null));
+download('guardian-backup-v2.5.json',JSON.stringify(data,null,2),'application/json');
+}
+
+function validateBackup(input){
+if(!input||typeof input!=='object'||Array.isArray(input)){
+throw Error('ساختار فایل پشتیبان معتبر نیست');
+}
+
+const data=input.data;
+if(!data||typeof data!=='object'||Array.isArray(data)){
+throw Error('بخش اطلاعات فایل پشتیبان وجود ندارد');
+}
+
+const staged={};
+
+for(const k of Object.values(KEY)){
+if(!Object.prototype.hasOwnProperty.call(data,k))continue;
+const v=data[k];
+
+if(k===KEY.rules){
+if(!v||typeof v!=='object'||Array.isArray(v))throw Error('ساختار قوانین نامعتبر است');
+for(const p of ['blocked','review','allowed']){
+if(v[p]!==undefined&&!Array.isArray(v[p]))throw Error('فهرست قوانین نامعتبر است');
+}
+staged[k]={
+blocked:Array.isArray(v.blocked)?v.blocked:[],
+review:Array.isArray(v.review)?v.review:[],
+allowed:Array.isArray(v.allowed)?v.allowed:[]
+};
+}
+else if([KEY.reports,KEY.history,KEY.activity].includes(k)){
+if(!Array.isArray(v))throw Error('ساختار سوابق یا گزارش‌ها نامعتبر است');
+staged[k]=v;
+}
+else if(k===KEY.profile){
+if(!v||typeof v!=='object'||Array.isArray(v))throw Error('پروفایل نامعتبر است');
+if(!['owner','admin','reviewer','viewer'].includes(v.role))throw Error('نقش اپراتور نامعتبر است');
+staged[k]=v;
+}
+else if([KEY.settings,KEY.backend].includes(k)){
+if(!v||typeof v!=='object'||Array.isArray(v))throw Error('تنظیمات نامعتبر است');
+staged[k]=v;
+}
+}
+
+if(!Object.keys(staged).length){
+throw Error('هیچ اطلاعات قابل بازیابی در فایل وجود ندارد');
+}
+
+return staged;
+}
+
+function importBackup(input){
+const staged=validateBackup(input);
+const previous={};
+
+Object.keys(staged).forEach(k=>{
+previous[k]=localStorage.getItem(k);
+});
+
+try{
+Object.entries(staged).forEach(([k,v])=>{
+save(k,v);
+});
+}catch(err){
+Object.entries(previous).forEach(([k,v])=>{
+if(v===null)localStorage.removeItem(k);
+else localStorage.setItem(k,v);
+});
+throw Error('ذخیره اطلاعات ناموفق بود؛ تغییرات قبلی بازگردانده شدند');
+}
+
+renderAll();
+audit('بازیابی پشتیبان','نسخه '+String(input.version||'نامشخص'));
+renderAll();
+}
+
+function exportCSV(){
+const rows=list(KEY.history);
+const csv=[
+['دامنه','نشانی','تصمیم','اپراتور','زمان'],
+...rows.map(x=>[x.host,x.url,x.decision,x.by,x.at])
+].map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+
+download('guardian-history.csv','\uFEFF'+csv,'text/csv;charset=utf-8');
+}
+
+/* پیمایش بین بخش‌ها */
+document.querySelectorAll('[data-tab]').forEach(btn=>{
+btn.addEventListener('click',()=>{
+document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+btn.classList.add('active');
+$(btn.dataset.tab).classList.add('active');
+});
+});
+
+document.querySelectorAll('[data-goto]').forEach(btn=>{
+btn.addEventListener('click',()=>{
+const target=document.querySelector(`[data-tab="${btn.dataset.goto}"]`);
+if(target)target.click();
+});
+});
+
+/* آزمایشگر لینک */
+$('analyzeBtn').addEventListener('click',()=>{
+const items=analyze($('messageInput').value);
+renderResults(items);
+let added=0;
+
+items.filter(x=>x.policy!=='allowed').forEach(x=>{
+if(addReport(x))added++;
+});
+
+renderAll();
+notify(items.length?`${items.length} پیوند شناسایی شد؛ ${added} مورد به صف اضافه شد`:'پیوندی شناسایی نشد');
+});
+
+$('sampleBtn').addEventListener('click',()=>{
+$('messageInput').value='https://t.me/example\nhttps://instagram.com/example\nhttps://example.org';
+$('messageInput').focus();
+});
+
+$('clearBtn').addEventListener('click',()=>{
+$('messageInput').value='';
+renderResults([]);
+});
+
+/* صف بررسی */
+$('reportSearch').addEventListener('input',renderReports);
+$('reportStatus').addEventListener('change',renderReports);
+
+$('reportList').addEventListener('click',e=>{
+const b=e.target.closest('button');
+if(!b)return;
+
+if(b.dataset.detail)showDetails(b.dataset.detail);
+if(b.dataset.review)startReview(b.dataset.review);
+if(b.dataset.approve)decide(b.dataset.approve,'approved');
+if(b.dataset.reject)decide(b.dataset.reject,'rejected');
+});
+
+$('bulkReview').addEventListener('click',()=>{
+const ids=selectedIds();
+if(!ids.length)return notify('ابتدا مواردی را انتخاب کن');
+ids.forEach(startReview);
+});
+
+$('bulkApprove').addEventListener('click',()=>{
+const ids=selectedIds();
+if(!ids.length)return notify('ابتدا مواردی را انتخاب کن');
+ids.forEach(id=>decide(id,'approved'));
+});
+
+$('bulkReject').addEventListener('click',()=>{
+const ids=selectedIds();
+if(!ids.length)return notify('ابتدا مواردی را انتخاب کن');
+ids.forEach(id=>decide(id,'rejected'));
+});
+
+/* قوانین دامنه */
+$('addDomainBtn').addEventListener('click',()=>{
+if(!requireManage())return;
+
+let d=$('domainInput').value.trim().toLowerCase();
+d=d.replace(/^https?:\/\//,'').split(/[/?#:]/)[0].replace(/^www\./,'');
+
+if(!/^([a-z0-9-]+\.)+[a-z]{2,}$/i.test(d)){
+$('policyMessage').textContent='دامنه معتبر وارد کن؛ مانند example.com';
+return;
+}
+
+const p=$('policySelect').value;
+const r=getRules();
+
+Object.keys(r).forEach(k=>r[k]=r[k].filter(x=>x!==d));
+r[p].push(d);
+
+save(KEY.rules,r);
+audit('افزودن قانون',d+' — '+names[p]);
+
+$('domainInput').value='';
+$('policyMessage').textContent='قانون دامنه ذخیره شد.';
+renderAll();
+});
+
+$('policyLists').addEventListener('click',e=>{
+const b=e.target.closest('[data-remove]');
+if(!b)return;
+if(!requireManage())return;
+
+const [p,d]=b.dataset.remove.split('|');
+const r=getRules();
+if(!r[p])return;
+
+r[p]=r[p].filter(x=>x!==d);
+save(KEY.rules,r);
+audit('حذف قانون',d);
+renderAll();
+notify('قانون حذف شد');
+});
+
+/* پروفایل */
+$('saveProfileBtn').addEventListener('click',()=>{
+if(!requireManage())return;
+
+save(KEY.profile,{
+name:$('operatorName').value.trim()||'مدیر',
+role:$('operatorRole').value
+});
+
+audit('تغییر پروفایل','نقش: '+roles[$('operatorRole').value]);
+renderAll();
+notify('پروفایل ذخیره شد');
+});
+
+/* تنظیمات کانال */
+$('saveSettingsBtn').addEventListener('click',()=>{
+if(!requireManage())return;
+
+save(KEY.settings,{
+channelName:$('channelName').value.trim(),
+channelId:$('channelId').value.trim(),
+defaultWebsitePolicy:$('defaultWebsitePolicy').value
+});
+
+audit('تغییر تنظیمات کانال');
+$('settingsMessage').textContent='تنظیمات ذخیره شد.';
+notify('تنظیمات ذخیره شد');
+});
+
+/* مشخصات بک‌اند؛ بدون اتصال واقعی */
+$('saveBackendBtn').addEventListener('click',()=>{
+if(!requireManage())return;
+
+const raw=$('backendUrl').value.trim();
+const version=$('apiVersion').value.trim();
+
+if(raw){
+try{
+const u=new URL(raw);
+if(u.protocol!=='https:')throw Error();
+}catch{
+$('backendMessage').textContent='نشانی معتبر HTTPS وارد کن.';
+return;
+}
+}
+
+save(KEY.backend,{url:raw,version});
+audit('ذخیره مشخصات بک‌اند');
+$('backendMessage').textContent='مشخصات ذخیره شد؛ اتصال واقعی برقرار نشده است.';
+renderProfile();
+notify('مشخصات ذخیره شد');
+});
+
+/* پشتیبان‌گیری */
+$('exportBackupBtn').addEventListener('click',exportBackup);
+
+$('importBackupBtn').addEventListener('click',()=>{
+$('backupFile').click();
+});
+
+$('backupFile').addEventListener('change',async e=>{
+const file=e.target.files[0];
+if(!file)return;
+
+try{
+const parsed=JSON.parse(await file.text());
+if(!confirm('اطلاعات موجود با اطلاعات فایل پشتیبان جایگزین می‌شوند. ادامه می‌دهی؟'))return;
+
+importBackup(parsed);
+$('backupMessage').textContent='بازیابی با موفقیت انجام شد.';
+notify('پشتیبان بازیابی شد');
+}catch(err){
+$('backupMessage').textContent='خطا: '+err.message;
+}finally{
+e.target.value='';
+}
+});
+
+/* سوابق و پنجره جزئیات */
+$('exportHistoryBtn').addEventListener('click',exportCSV);
+
+$('closeModalBtn').addEventListener('click',()=>{
+$('detailModal').classList.remove('open');
+});
+
+$('detailModal').addEventListener('click',e=>{
+if(e.target===$('detailModal')){
+$('detailModal').classList.remove('open');
+}
+});
+
+/* اجرای اولیه */
+renderAll();
+renderResults([]);
+
+})();
+</script>
+</body>
+</html>
+
